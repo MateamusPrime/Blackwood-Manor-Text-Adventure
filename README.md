@@ -99,7 +99,7 @@ npm run test:watch
 npm run test:e2e  # the playthrough, in a real browser
 ```
 
-378 Vitest tests over the engine, the world data and the interface: the
+389 Vitest tests over the engine, the world data and the interface: the
 parser's aliases and preposition handling, the reducer, room entry events,
 every command handler against a fixture world, the rules that live only in
 `useGame` (the safe combination, the portrait order, winding the music box),

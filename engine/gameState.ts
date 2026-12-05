@@ -56,15 +56,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         itemsTaken: [],
         itemsDropped: [],
       };
+      // Picking up something dropped here takes it off the floor. Anything else
+      // is the room's own item, and is marked taken so it isn't listed again.
+      const wasDropped = roomState.itemsDropped.includes(action.itemId);
       return {
         ...state,
         inventory: [...state.inventory, action.itemId],
         roomStates: {
           ...state.roomStates,
-          [state.currentRoom]: {
-            ...roomState,
-            itemsTaken: [...roomState.itemsTaken, action.itemId],
-          },
+          [state.currentRoom]: wasDropped
+            ? {
+                ...roomState,
+                itemsDropped: roomState.itemsDropped.filter(i => i !== action.itemId),
+              }
+            : {
+                ...roomState,
+                itemsTaken: [...roomState.itemsTaken, action.itemId],
+              },
         },
       };
     }

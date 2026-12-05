@@ -39,7 +39,7 @@ export function executeCommand(
     case 'set': return handleSet(cmd, state);
     case 'combine': return handleCombine(cmd, state, items);
     case 'pray': return handlePray(state);
-    case 'close': return [addText("You close it.", 'normal')];
+    case 'close': return handleClose(cmd, state, room, items);
     default:
       return [addText(spookyError(), 'error')];
   }
@@ -310,6 +310,40 @@ function handleOpen(cmd: ParsedCommand, state: GameState, room: Room): CommandRe
   }
 
   return [addText(`You can't open that.`, 'normal')];
+}
+
+// --- CLOSE ---
+// Nothing in the manor keeps an open or shut state, so there is never anything
+// to actually close. What matters is that the answer depends on whether the
+// thing is here at all: "close banana" used to say "You close it." too.
+function handleClose(cmd: ParsedCommand, state: GameState, room: Room, items: Record<string, Item>): CommandResult {
+  if (!cmd.noun) return [addText('Close what?', 'system')];
+
+  const roomState = state.roomStates[state.currentRoom];
+  const roomItem = room.items.find(i =>
+    (i.name.toLowerCase().includes(cmd.noun) || i.id === cmd.noun) &&
+    !(i.hidden && (!i.revealedByFlag || !state.flags[i.revealedByFlag])) &&
+    (!roomState || !roomState.itemsTaken.includes(i.id))
+  );
+  if (roomItem) return [addText(`There's no need to close the ${roomItem.name}.`, 'normal')];
+
+  const invItemId = state.inventory.find(id => {
+    const item = items[id];
+    return item && (item.name.toLowerCase().includes(cmd.noun) || id === cmd.noun);
+  });
+  if (invItemId) return [addText(`There's no need to close the ${items[invItemId].name}.`, 'normal')];
+
+  const visibleExits = room.exits.filter(e => !e.hidden || (e.requiredFlag && state.flags[e.requiredFlag]));
+  const isDoor = /\b(door|doors|gate|way)\b/.test(cmd.noun);
+  if (visibleExits.some(e => cmd.noun.includes(e.direction)) || (isDoor && visibleExits.length > 0)) {
+    return [addText('You pull it shut behind you, but it creaks open again on its own. The manor prefers its doors open.', 'spooky')];
+  }
+
+  if (room.onExamine && Object.keys(room.onExamine).some(key => cmd.noun.includes(key.toLowerCase()))) {
+    return [addText(`There's no need to close the ${cmd.noun}.`, 'normal')];
+  }
+
+  return [addText(`You don't see any "${cmd.noun}" here to close.`, 'normal')];
 }
 
 // --- READ ---

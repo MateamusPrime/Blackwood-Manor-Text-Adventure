@@ -126,6 +126,14 @@ describe('gameReducer', () => {
       const state = gameReducer(getInitialState(), { type: 'DROP_ITEM', itemId: 'notebook' });
       expect(state.roomStates['front-porch'].itemsDropped).toEqual(['notebook']);
     });
+
+    it('can be picked back up, which takes it off the floor', () => {
+      let state = gameReducer(getInitialState(), { type: 'DROP_ITEM', itemId: 'notebook' });
+      state = gameReducer(state, { type: 'TAKE_ITEM', itemId: 'notebook' });
+      expect(state.inventory).toContain('notebook');
+      expect(state.roomStates['front-porch'].itemsDropped).toEqual([]);
+      expect(state.roomStates['front-porch'].itemsTaken).toEqual([]);
+    });
   });
 
   describe('SET_FLAG', () => {

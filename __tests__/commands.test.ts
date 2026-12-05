@@ -255,7 +255,24 @@ describe('executeCommand', () => {
       const seen = texts(run('look', {
         roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
       })).find(t => t.startsWith('You can see:'));
-      expect(seen).toContain('notebook');
+      expect(seen).toContain('Notebook');
+    });
+
+    it('names a dropped item by its name, not its id', () => {
+      const seen = texts(run('look', {
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['brass-key'] } },
+        inventory: [],
+      })).find(t => t.startsWith('You can see:'));
+      expect(seen).toContain('Brass Key');
+      expect(seen).not.toContain('brass-key');
+    });
+
+    it('examines an item the player dropped here', () => {
+      const actions = run('look at notebook', {
+        inventory: [],
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(saysSomethingLike(actions, 'your own notebook')).toBe(true);
     });
   });
 
@@ -289,6 +306,30 @@ describe('executeCommand', () => {
 
     it('hides an unrevealed item', () => {
       expect(run('take loose brick').some(a => a.type === 'TAKE_ITEM')).toBe(false);
+    });
+
+    it('picks a dropped item back up', () => {
+      const actions = run('take notebook', {
+        inventory: [],
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(actions).toContainEqual({ type: 'TAKE_ITEM', itemId: 'notebook' });
+      expect(saysSomethingLike(actions, 'taken: notebook')).toBe(true);
+    });
+
+    it('picks up a room item that was taken and then dropped in the same room', () => {
+      const actions = run('take brass key', {
+        roomStates: { hall: { visited: true, itemsTaken: ['brass-key'], itemsDropped: ['brass-key'] } },
+      });
+      expect(actions).toContainEqual({ type: 'TAKE_ITEM', itemId: 'brass-key' });
+    });
+
+    it('does not find an item dropped in another room', () => {
+      const actions = run('take notebook', {
+        inventory: [],
+        roomStates: { garden: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(actions.some(a => a.type === 'TAKE_ITEM')).toBe(false);
     });
 
     it('allows a revealed item to be taken', () => {

@@ -33,6 +33,10 @@ test('the manor can be escaped', async ({ page }) => {
   await send(page, 'start');
   await output(page, /FRONT PORCH/);
 
+  // HINT answers before anything else is done, and points at the first page.
+  await send(page, 'hint');
+  await output(page, /first lies just inside the front door/);
+
   // --- Ground floor: the first diary page, and the silver key under the plates
   await walk(page, 'north', 'take torn diary page', 'west');
   await send(page, 'look at plates');

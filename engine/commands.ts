@@ -1,5 +1,6 @@
-import { ParsedCommand, GameState, GameAction, Room, Item } from './types';
+import { ParsedCommand, GameState, GameAction, Room, Item, Hint } from './types';
 import { processRoomEvents, hasItem } from './events';
+import { handleHint } from './hints';
 
 type CommandResult = GameAction[];
 
@@ -8,6 +9,7 @@ export function executeCommand(
   state: GameState,
   rooms: Record<string, Room>,
   items: Record<string, Item>,
+  hints: Hint[] = [],
 ): CommandResult {
   const room = rooms[state.currentRoom];
   if (!room) return [addText('You are nowhere... which should be impossible.', 'error')];
@@ -29,6 +31,7 @@ export function executeCommand(
     case 'talk': return handleTalk(cmd, state, room);
     case 'inventory': return handleInventory(state, items);
     case 'help': return handleHelp();
+    case 'hint': return handleHint(state, hints);
     case 'save': return handleSave(state);
     case 'load': return handleLoad();
     case 'wait': return handleWait();
@@ -447,6 +450,7 @@ function handleHelp(): CommandResult {
   set <thing> to <value> - Set a dial or mechanism
   pray            - Pray (try it in holy places)
   wait (z)        - Wait and listen
+  hint            - A nudge when you're stuck (ask twice for the answer)
   inventory (i)   - Check your belongings
   save / load     - Save or restore your game
   restart         - Start a new game

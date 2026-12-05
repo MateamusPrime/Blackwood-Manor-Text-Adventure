@@ -7,6 +7,7 @@ import { executeCommand } from '../engine/commands';
 import { GameAction } from '../engine/types';
 import { rooms } from '../data/rooms';
 import { items } from '../data/items';
+import { hints } from '../data/hints';
 
 // The two ways the night can end. Banishment is what the ritual buys you: the
 // Entity is sent back, and the manor is quiet for now. A player who found the
@@ -38,7 +39,7 @@ export function useGame() {
     });
 
     const cmd = parseCommand(trimmed);
-    const actions: GameAction[] = executeCommand(cmd, state, rooms, items);
+    const actions: GameAction[] = executeCommand(cmd, state, rooms, items, hints);
 
     // Special flag handling for specific examine actions
     if (

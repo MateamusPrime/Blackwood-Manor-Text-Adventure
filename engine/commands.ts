@@ -1,5 +1,6 @@
-import { ParsedCommand, GameState, GameAction, Room, Item } from './types';
+import { ParsedCommand, GameState, GameAction, Room, Item, Hint } from './types';
 import { processRoomEvents, hasItem } from './events';
+import { handleHint } from './hints';
 
 type CommandResult = GameAction[];
 
@@ -8,6 +9,7 @@ export function executeCommand(
   state: GameState,
   rooms: Record<string, Room>,
   items: Record<string, Item>,
+  hints: Hint[] = [],
 ): CommandResult {
   const room = rooms[state.currentRoom];
   if (!room) return [addText('You are nowhere... which should be impossible.', 'error')];
@@ -19,9 +21,9 @@ export function executeCommand(
   }
 
   switch (cmd.verb) {
-    case 'go': return handleGo(cmd, state, room, rooms);
+    case 'go': return handleGo(cmd, state, room, rooms, items);
     case 'look': return handleLook(cmd, state, room, items);
-    case 'take': return handleTake(cmd, state, room);
+    case 'take': return handleTake(cmd, state, room, items);
     case 'drop': return handleDrop(cmd, state, room, items);
     case 'use': return handleUse(cmd, state, room, items);
     case 'open': return handleOpen(cmd, state, room);
@@ -29,6 +31,7 @@ export function executeCommand(
     case 'talk': return handleTalk(cmd, state, room);
     case 'inventory': return handleInventory(state, items);
     case 'help': return handleHelp();
+    case 'hint': return handleHint(state, hints);
     case 'save': return handleSave(state);
     case 'load': return handleLoad();
     case 'wait': return handleWait();
@@ -39,7 +42,7 @@ export function executeCommand(
     case 'set': return handleSet(cmd, state);
     case 'combine': return handleCombine(cmd, state, items);
     case 'pray': return handlePray(state);
-    case 'close': return [addText("You close it.", 'normal')];
+    case 'close': return handleClose(cmd, state, room, items);
     default:
       return [addText(spookyError(), 'error')];
   }
@@ -63,7 +66,7 @@ function spookyError(): string {
 }
 
 // --- GO ---
-function handleGo(cmd: ParsedCommand, state: GameState, room: Room, rooms: Record<string, Room>): CommandResult {
+function handleGo(cmd: ParsedCommand, state: GameState, room: Room, rooms: Record<string, Room>, items: Record<string, Item>): CommandResult {
   if (!cmd.noun) return [addText('Go where? Specify a direction (north, south, east, west, up, down).', 'system')];
 
   const exit = room.exits.find(e =>
@@ -78,10 +81,10 @@ function handleGo(cmd: ParsedCommand, state: GameState, room: Room, rooms: Recor
       const actions: CommandResult = [
         addText(`You use the ${exit.requiredItem} to unlock the way ${cmd.noun}.`, 'normal'),
       ];
-      return [...actions, ...moveToRoom(exit.roomId, state, rooms)];
+      return [...actions, ...moveToRoom(exit.roomId, state, rooms, items)];
     }
     if (exit.requiredFlag && state.flags[exit.requiredFlag]) {
-      return moveToRoom(exit.roomId, state, rooms);
+      return moveToRoom(exit.roomId, state, rooms, items);
     }
     return [addText(exit.lockMessage || 'The way is locked.', 'normal')];
   }
@@ -92,10 +95,10 @@ function handleGo(cmd: ParsedCommand, state: GameState, room: Room, rooms: Recor
     return [addText(`${blocker.name} blocks your path! You'll need to deal with them first.`, 'spooky')];
   }
 
-  return moveToRoom(exit.roomId, state, rooms);
+  return moveToRoom(exit.roomId, state, rooms, items);
 }
 
-function moveToRoom(roomId: string, state: GameState, rooms: Record<string, Room>): CommandResult {
+function moveToRoom(roomId: string, state: GameState, rooms: Record<string, Room>, items: Record<string, Item>): CommandResult {
   const newRoom = rooms[roomId];
   if (!newRoom) return [addText('That room seems to have vanished from reality...', 'error')];
 
@@ -109,7 +112,7 @@ function moveToRoom(roomId: string, state: GameState, rooms: Record<string, Room
     actions.push(addText(`\n--- ${newRoom.name.toUpperCase()} ---`, 'title'));
     actions.push(addText('It is pitch black. You are likely to be eaten by something lurking in the dark.', 'spooky'));
   } else {
-    actions.push(...describeRoom(newRoom, state));
+    actions.push(...describeRoom(newRoom, state, items));
   }
 
   // Process room events
@@ -119,7 +122,7 @@ function moveToRoom(roomId: string, state: GameState, rooms: Record<string, Room
   return actions;
 }
 
-function describeRoom(room: Room, state: GameState): CommandResult {
+function describeRoom(room: Room, state: GameState, items: Record<string, Item> = {}): CommandResult {
   const actions: CommandResult = [];
   const visited = state.visitedRooms.includes(room.id);
 
@@ -139,7 +142,7 @@ function describeRoom(room: Room, state: GameState): CommandResult {
   if (availableItems.length > 0 || droppedItems.length > 0) {
     const itemNames = [
       ...availableItems.map(i => i.name),
-      ...droppedItems,
+      ...droppedItems.map(id => items[id]?.name ?? id),
     ];
     actions.push(addText(`You can see: ${itemNames.join(', ')}`, 'normal'));
   }
@@ -163,7 +166,7 @@ function describeRoom(room: Room, state: GameState): CommandResult {
 // --- LOOK ---
 function handleLook(cmd: ParsedCommand, state: GameState, room: Room, items: Record<string, Item>): CommandResult {
   if (!cmd.noun) {
-    return describeRoom(room, state);
+    return describeRoom(room, state, items);
   }
 
   // Look at room item
@@ -174,6 +177,12 @@ function handleLook(cmd: ParsedCommand, state: GameState, room: Room, items: Rec
   );
   if (roomItem) {
     return [addText(roomItem.examineText || roomItem.description, 'normal')];
+  }
+
+  // Look at something the player dropped here
+  const droppedId = findDroppedItem(cmd.noun, state, items);
+  if (droppedId) {
+    return [addText(items[droppedId].description, 'normal')];
   }
 
   // Look at inventory item
@@ -205,8 +214,28 @@ function handleLook(cmd: ParsedCommand, state: GameState, room: Room, items: Rec
 }
 
 // --- TAKE ---
-function handleTake(cmd: ParsedCommand, state: GameState, room: Room): CommandResult {
+// Something the player put down in the current room, matched the way inventory
+// items are: by id or by a word of the item's name.
+function findDroppedItem(noun: string, state: GameState, items: Record<string, Item>): string | undefined {
+  const dropped = state.roomStates[state.currentRoom]?.itemsDropped ?? [];
+  return dropped.find(id => {
+    const item = items[id];
+    return item && (item.name.toLowerCase().includes(noun) || id === noun);
+  });
+}
+
+function handleTake(cmd: ParsedCommand, state: GameState, room: Room, items: Record<string, Item>): CommandResult {
   if (!cmd.noun) return [addText('Take what?', 'system')];
+
+  // Anything the player dropped here can always be picked back up, wherever it
+  // first came from. Without this, dropping the ritual book ends the game.
+  const droppedId = findDroppedItem(cmd.noun, state, items);
+  if (droppedId) {
+    return [
+      { type: 'TAKE_ITEM', itemId: droppedId },
+      addText(`Taken: ${items[droppedId].name}`, 'important'),
+    ];
+  }
 
   const roomState = state.roomStates[state.currentRoom];
   const item = room.items.find(i =>
@@ -312,6 +341,43 @@ function handleOpen(cmd: ParsedCommand, state: GameState, room: Room): CommandRe
   return [addText(`You can't open that.`, 'normal')];
 }
 
+// --- CLOSE ---
+// Nothing in the manor keeps an open or shut state, so there is never anything
+// to actually close. What matters is that the answer depends on whether the
+// thing is here at all: "close banana" used to say "You close it." too.
+function handleClose(cmd: ParsedCommand, state: GameState, room: Room, items: Record<string, Item>): CommandResult {
+  if (!cmd.noun) return [addText('Close what?', 'system')];
+
+  const roomState = state.roomStates[state.currentRoom];
+  const roomItem = room.items.find(i =>
+    (i.name.toLowerCase().includes(cmd.noun) || i.id === cmd.noun) &&
+    !(i.hidden && (!i.revealedByFlag || !state.flags[i.revealedByFlag])) &&
+    (!roomState || !roomState.itemsTaken.includes(i.id))
+  );
+  if (roomItem) return [addText(`There's no need to close the ${roomItem.name}.`, 'normal')];
+
+  const invItemId = state.inventory.find(id => {
+    const item = items[id];
+    return item && (item.name.toLowerCase().includes(cmd.noun) || id === cmd.noun);
+  });
+  if (invItemId) return [addText(`There's no need to close the ${items[invItemId].name}.`, 'normal')];
+
+  const droppedId = findDroppedItem(cmd.noun, state, items);
+  if (droppedId) return [addText(`There's no need to close the ${items[droppedId].name}.`, 'normal')];
+
+  const visibleExits = room.exits.filter(e => !e.hidden || (e.requiredFlag && state.flags[e.requiredFlag]));
+  const isDoor = /\b(door|doors|gate|way)\b/.test(cmd.noun);
+  if (visibleExits.some(e => cmd.noun.includes(e.direction)) || (isDoor && visibleExits.length > 0)) {
+    return [addText('You pull it shut behind you, but it creaks open again on its own. The manor prefers its doors open.', 'spooky')];
+  }
+
+  if (room.onExamine && Object.keys(room.onExamine).some(key => cmd.noun.includes(key.toLowerCase()))) {
+    return [addText(`There's no need to close the ${cmd.noun}.`, 'normal')];
+  }
+
+  return [addText(`You don't see any "${cmd.noun}" here to close.`, 'normal')];
+}
+
 // --- READ ---
 function handleRead(cmd: ParsedCommand, state: GameState, items: Record<string, Item>, room: Room): CommandResult {
   if (!cmd.noun) return [addText('Read what?', 'system')];
@@ -413,6 +479,7 @@ function handleHelp(): CommandResult {
   set <thing> to <value> - Set a dial or mechanism
   pray            - Pray (try it in holy places)
   wait (z)        - Wait and listen
+  hint            - A nudge when you're stuck (ask twice for the answer)
   inventory (i)   - Check your belongings
   save / load     - Save or restore your game
   restart         - Start a new game

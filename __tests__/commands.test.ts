@@ -255,7 +255,24 @@ describe('executeCommand', () => {
       const seen = texts(run('look', {
         roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
       })).find(t => t.startsWith('You can see:'));
-      expect(seen).toContain('notebook');
+      expect(seen).toContain('Notebook');
+    });
+
+    it('names a dropped item by its name, not its id', () => {
+      const seen = texts(run('look', {
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['brass-key'] } },
+        inventory: [],
+      })).find(t => t.startsWith('You can see:'));
+      expect(seen).toContain('Brass Key');
+      expect(seen).not.toContain('brass-key');
+    });
+
+    it('examines an item the player dropped here', () => {
+      const actions = run('look at notebook', {
+        inventory: [],
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(saysSomethingLike(actions, 'your own notebook')).toBe(true);
     });
   });
 
@@ -289,6 +306,30 @@ describe('executeCommand', () => {
 
     it('hides an unrevealed item', () => {
       expect(run('take loose brick').some(a => a.type === 'TAKE_ITEM')).toBe(false);
+    });
+
+    it('picks a dropped item back up', () => {
+      const actions = run('take notebook', {
+        inventory: [],
+        roomStates: { hall: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(actions).toContainEqual({ type: 'TAKE_ITEM', itemId: 'notebook' });
+      expect(saysSomethingLike(actions, 'taken: notebook')).toBe(true);
+    });
+
+    it('picks up a room item that was taken and then dropped in the same room', () => {
+      const actions = run('take brass key', {
+        roomStates: { hall: { visited: true, itemsTaken: ['brass-key'], itemsDropped: ['brass-key'] } },
+      });
+      expect(actions).toContainEqual({ type: 'TAKE_ITEM', itemId: 'brass-key' });
+    });
+
+    it('does not find an item dropped in another room', () => {
+      const actions = run('take notebook', {
+        inventory: [],
+        roomStates: { garden: { visited: true, itemsTaken: [], itemsDropped: ['notebook'] } },
+      });
+      expect(actions.some(a => a.type === 'TAKE_ITEM')).toBe(false);
     });
 
     it('allows a revealed item to be taken', () => {
@@ -331,6 +372,53 @@ describe('executeCommand', () => {
 
     it('says the item is no help when it has no use here', () => {
       expect(saysSomethingLike(run('use the flashlight'), 'not sure how to use')).toBe(true);
+    });
+  });
+
+  describe('close', () => {
+    it('asks what to close when given nothing', () => {
+      expect(saysSomethingLike(run('close'), 'close what')).toBe(true);
+    });
+
+    it('refuses in character when the thing is not here', () => {
+      const actions = run('close the banana');
+      expect(saysSomethingLike(actions, 'you don\'t see any "banana" here to close')).toBe(true);
+      expect(saysSomethingLike(actions, 'you close it')).toBe(false);
+    });
+
+    it('answers for an item in the room', () => {
+      expect(saysSomethingLike(run('close the plaque'), 'no need to close the plaque')).toBe(true);
+    });
+
+    it('answers for an item the player carries', () => {
+      expect(saysSomethingLike(run('shut notebook'), 'no need to close the notebook')).toBe(true);
+    });
+
+    it('does not find an item that is still hidden', () => {
+      expect(saysSomethingLike(run('close loose brick'), 'here to close')).toBe(true);
+    });
+
+    it('does not find an item that has been taken', () => {
+      const roomStates = { hall: { visited: true, itemsTaken: ['plaque'], itemsDropped: [] } };
+      expect(saysSomethingLike(run('close plaque', { roomStates }), 'here to close')).toBe(true);
+    });
+
+    it('answers for a door when the room has an exit', () => {
+      expect(saysSomethingLike(run('close the door'), 'prefers its doors open')).toBe(true);
+      expect(saysSomethingLike(run('close north door'), 'prefers its doors open')).toBe(true);
+    });
+
+    it('does not treat a hidden exit as a door to close', () => {
+      expect(saysSomethingLike(run('close down'), 'here to close')).toBe(true);
+    });
+
+    it('answers for something the room describes', () => {
+      expect(saysSomethingLike(run('close the open window'), 'no need to close the open window')).toBe(true);
+    });
+
+    it('changes nothing in the game', () => {
+      const actions = run('close the door');
+      expect(actions.every(a => a.type === 'ADD_TEXT')).toBe(true);
     });
   });
 

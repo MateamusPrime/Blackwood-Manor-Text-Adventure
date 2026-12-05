@@ -334,6 +334,53 @@ describe('executeCommand', () => {
     });
   });
 
+  describe('close', () => {
+    it('asks what to close when given nothing', () => {
+      expect(saysSomethingLike(run('close'), 'close what')).toBe(true);
+    });
+
+    it('refuses in character when the thing is not here', () => {
+      const actions = run('close the banana');
+      expect(saysSomethingLike(actions, 'you don\'t see any "banana" here to close')).toBe(true);
+      expect(saysSomethingLike(actions, 'you close it')).toBe(false);
+    });
+
+    it('answers for an item in the room', () => {
+      expect(saysSomethingLike(run('close the plaque'), 'no need to close the plaque')).toBe(true);
+    });
+
+    it('answers for an item the player carries', () => {
+      expect(saysSomethingLike(run('shut notebook'), 'no need to close the notebook')).toBe(true);
+    });
+
+    it('does not find an item that is still hidden', () => {
+      expect(saysSomethingLike(run('close loose brick'), 'here to close')).toBe(true);
+    });
+
+    it('does not find an item that has been taken', () => {
+      const roomStates = { hall: { visited: true, itemsTaken: ['plaque'], itemsDropped: [] } };
+      expect(saysSomethingLike(run('close plaque', { roomStates }), 'here to close')).toBe(true);
+    });
+
+    it('answers for a door when the room has an exit', () => {
+      expect(saysSomethingLike(run('close the door'), 'prefers its doors open')).toBe(true);
+      expect(saysSomethingLike(run('close north door'), 'prefers its doors open')).toBe(true);
+    });
+
+    it('does not treat a hidden exit as a door to close', () => {
+      expect(saysSomethingLike(run('close down'), 'here to close')).toBe(true);
+    });
+
+    it('answers for something the room describes', () => {
+      expect(saysSomethingLike(run('close the open window'), 'no need to close the open window')).toBe(true);
+    });
+
+    it('changes nothing in the game', () => {
+      const actions = run('close the door');
+      expect(actions.every(a => a.type === 'ADD_TEXT')).toBe(true);
+    });
+  });
+
   describe('read', () => {
     it('reads an inventory item', () => {
       expect(saysSomethingLike(run('read the notebook'), 'the house is worse than described')).toBe(true);

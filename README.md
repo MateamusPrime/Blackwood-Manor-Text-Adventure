@@ -2,7 +2,7 @@
 
 A haunted-house text adventure that runs in the browser. A missing man, a cursed house, and 33 rooms that each get their own hand-drawn ASCII scene.
 
-Type `START` to begin, `HELP` for the verb list, and `EXAMINE` everything.
+Type `START` to begin, `HELP` for the verb list, and `EXAMINE` everything. Stuck? `HINT` gives a nudge, and a second `HINT` gives the answer.
 
 Next.js 16, React 19, TypeScript. No game engine, no libraries beyond the framework.
 
@@ -26,7 +26,7 @@ The play view. Room art on the left changes with every room, inventory tracks be
 
 The interesting part of a text adventure is that the player types whatever they want and the game has to cope.
 
-`engine/parser.ts` normalizes input into a `{ verb, noun, preposition, target }` shape before any game logic runs. It strips articles (`the`, `a`, `an`, `some`), maps **75 verb aliases** down to a canonical set, and handles direction shorthand, so all of these do the same thing:
+`engine/parser.ts` normalizes input into a `{ verb, noun, preposition, target }` shape before any game logic runs. It strips articles (`the`, `a`, `an`, `some`), maps **79 verb aliases** down to a canonical set, and handles direction shorthand, so all of these do the same thing:
 
 ```
 go north      north      n
@@ -68,10 +68,12 @@ engine/
   gameState.ts    reducer over a GameAction union
   events.ts       room entry events, once-firing
   types.ts        the whole data model
+  hints.ts        picks what HINT says: this room first, then the route
 data/
   rooms.ts        33 rooms, exits, items, NPCs
   items.ts        24 items and their interactions
   art.ts          33 ASCII scenes, one per room, plus a fallback
+  hints.ts        what HINT says, and when
 components/       GameScreen, TextOutput, CommandInput, ArtPanel, Inventory, StatusBar
 hooks/
   useGame.ts      dispatches parsed commands into the reducer
@@ -97,7 +99,7 @@ npm run test:watch
 npm run test:e2e  # the playthrough, in a real browser
 ```
 
-348 Vitest tests over the engine, the world data and the interface: the
+389 Vitest tests over the engine, the world data and the interface: the
 parser's aliases and preposition handling, the reducer, room entry events,
 every command handler against a fixture world, the rules that live only in
 `useGame` (the safe combination, the portrait order, winding the music box),

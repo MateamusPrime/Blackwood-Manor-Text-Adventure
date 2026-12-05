@@ -22,6 +22,7 @@ const VERB_ALIASES: Record<string, string> = {
   talk: 'talk', speak: 'talk', ask: 'talk', chat: 'talk',
   inventory: 'inventory', i: 'inventory', items: 'inventory',
   help: 'help', '?': 'help', commands: 'help',
+  hint: 'hint', hints: 'hint', clue: 'hint', stuck: 'hint',
   save: 'save',
   load: 'load', restore: 'load',
   wait: 'wait', z: 'wait',

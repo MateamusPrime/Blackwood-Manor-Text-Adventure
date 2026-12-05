@@ -137,3 +137,16 @@ export type GameAction =
   | { type: 'FIRE_EVENT'; eventId: string }
   | { type: 'LOAD_STATE'; state: GameState }
   | { type: 'RESET' };
+
+// A hint is offered when the player types HINT and `when` holds. A hint with a
+// `room` is offered first while the player stands in that room; a hint marked
+// `path` is a step on the way to winning and is offered from anywhere. The
+// first HINT for a given hint gives the nudge, every later one the answer.
+export interface Hint {
+  id: string;
+  room?: string;
+  path?: boolean;
+  when: (state: GameState) => boolean;
+  nudge: string;
+  answer: string;
+}

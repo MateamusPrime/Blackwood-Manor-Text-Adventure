@@ -29,6 +29,8 @@ export default defineConfig({
   ],
   // Tests the production build, not the dev server: that is what ships, and
   // `next dev` recompiles on first request, which reads as a flaky timeout.
+  // `npm run start` serves the static export in out/ (scripts/serve-out.mjs),
+  // the same files Cloudflare serves, so run `npm run build` first.
   webServer: {
     command: 'npm run start',
     url: baseURL,

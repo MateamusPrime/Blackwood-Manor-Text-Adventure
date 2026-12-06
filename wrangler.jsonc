@@ -1,0 +1,13 @@
+// blackwoodmanor.tallystickstudios.com on Cloudflare: the game is all client
+// side (saves live in localStorage), so Next.js exports it as static files to
+// out/ and Cloudflare serves them as assets, no Worker code. Cloudflare Workers
+// Builds runs `npm run build`, then `npx wrangler deploy` on every push.
+{
+  "name": "blackwood-manor",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
